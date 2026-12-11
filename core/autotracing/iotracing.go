@@ -19,12 +19,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"huatuo-bamai/internal/utils/executil"
 
 	internalconfig "huatuo-bamai/internal/config"
 	"huatuo-bamai/internal/log"
@@ -440,7 +441,7 @@ func (i *ioTracing) Start(ctx context.Context) error {
 		"--max-files-per-process", strconv.Itoa(i.maxFilesPerProcess),
 	}
 
-	cmd := exec.CommandContext(
+	cmd := executil.CommandContext(
 		ctx,
 		path.Join(internalconfig.CoreBinDir, iotracingToolName),
 		args...,

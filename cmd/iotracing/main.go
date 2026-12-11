@@ -1,4 +1,4 @@
-// Copyright 2025, 2026 The HuaTuo Authors
+// Copyright 2026 The HuaTuo Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -15,135 +15,14 @@
 package main
 
 import (
-	"errors"
-	"fmt"
-	"io"
 	"os"
 
-	"github.com/urfave/cli/v2"
-
-	"huatuo-bamai/internal/bpf"
-	"huatuo-bamai/internal/log"
-	"huatuo-bamai/internal/toolstream"
-	"huatuo-bamai/internal/version"
+	"huatuo-bamai/cmd/iotracing/entry"
 )
 
-//go:generate $BPF_COMPILE $BPF_INCLUDE -s $BPF_DIR/iotracing.c -o $BPF_DIR/iotracing.o
-
-const iotracingToolName = "iotracing"
-
-// Set by Makefile via -ldflags -X. Must live in package main; an empty
-// value falls back to version.Devel via version.Resolve.
-var (
-	AppVersion   string
-	AppGitCommit string
-	AppBuildTime string
-
-	// versionInfo is the resolved build identity, populated in main and
-	// consumed by mainAction (toolstream).
-	versionInfo version.Info
-)
-
-// ioConfig is the validated, typed view of CLI flags consumed by the
-// trace pipeline.
-type ioConfig struct {
-	durationSecond     uint64
-	scheduleThreshold  uint64 // ms
-	maxFilesPerProcess uint64
-	maxProcess         uint64
-	maxStack           uint64
-}
+var AppVersion, AppGitCommit, AppBuildTime string
 
 func main() {
-	app := cli.NewApp()
-	app.Name = iotracingToolName
-	app.Usage = "eBPF tracer for Linux block I/O latency, with per-process and per-file attribution"
-	app.Action = mainAction
-	app.Flags = appFlags()
-	app.Before = func(c *cli.Context) error {
-		if err := validateFlags(c); err != nil {
-			return err
-		}
-
-		// Silence cli library logs so they don't interleave with the
-		// tool's own json/text output.
-		log.SetOutput(io.Discard)
-
-		return nil
-	}
-
-	versionInfo = version.Wire(app, version.Seed{
-		Name:      iotracingToolName,
-		Version:   AppVersion,
-		GitCommit: AppGitCommit,
-		BuildTime: AppBuildTime,
-	})
-
-	if err := app.Run(os.Args); err != nil {
-		fmt.Fprintf(os.Stderr, "%s: %v\n", iotracingToolName, err)
-		os.Exit(1)
-	}
-}
-
-func mainAction(c *cli.Context) (returnErr error) {
-	cfg, filters, err := loadConfig(c)
-	if err != nil {
-		return err
-	}
-
-	client, err := openToolstream(c)
-	if err != nil {
-		return err
-	}
-
-	if client != nil {
-		defer func() {
-			if err := client.End(); err != nil {
-				returnErr = errors.Join(
-					returnErr,
-					fmt.Errorf("close toolstream: %w", err),
-				)
-			}
-		}()
-	}
-
-	if err := bpf.Init(&bpf.Option{
-		KeepaliveTimeout: int(cfg.durationSecond),
-	}); err != nil {
-		return fmt.Errorf("init bpf: %w", err)
-	}
-	defer bpf.Shutdown()
-
-	result, err := runTrace(c.Context, c.String(cliFlagBpfPath), cfg, filters)
-	if err != nil {
-		return err
-	}
-
-	sink := newWriter(c.String(cliFlagOutput), client)
-	if err := sink.Write(result); err != nil {
-		return fmt.Errorf("write output: %w", err)
-	}
-
-	return nil
-}
-
-// openToolstream returns a connected toolstream client when
-// --output-storage is set, or nil otherwise. The caller owns End().
-func openToolstream(c *cli.Context) (*toolstream.Client, error) {
-	path := c.String(cliFlagOutputStorage)
-	if path == "" {
-		return nil, nil
-	}
-
-	client, err := toolstream.NewClient(toolstream.ClientOptions{
-		SockPath: path,
-		ToolName: iotracingToolName,
-		Version:  versionInfo.Version,
-		TaskID:   c.String(cliFlagTaskID),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("--output-storage: %w", err)
-	}
-
-	return client, nil
+	entry.AppVersion, entry.AppGitCommit, entry.AppBuildTime = AppVersion, AppGitCommit, AppBuildTime
+	os.Exit(entry.Run(os.Args))
 }

@@ -83,7 +83,9 @@ func Resolve(s Seed) Info {
 
 	if info.GitCommit == "" || info.BuildTime == "" || info.GitTreeState == "" {
 		if bi, ok := debug.ReadBuildInfo(); ok {
-			backfillFromBuildInfo(&info, bi)
+			if !embeddedModuleInfo(&info, bi) {
+				backfillFromBuildInfo(&info, bi)
+			}
 		}
 	}
 
@@ -101,6 +103,21 @@ func Resolve(s Seed) Info {
 	}
 
 	return info
+}
+
+// In a multicall binary the main module's VCS settings belong to the host.
+func embeddedModuleInfo(info *Info, bi *debug.BuildInfo) bool {
+	for _, dep := range bi.Deps {
+		if dep.Path != "huatuo-bamai" {
+			continue
+		}
+		if dep.Replace != nil {
+			dep = dep.Replace
+		}
+		info.Version = dep.Version
+		return true
+	}
+	return false
 }
 
 func splitDirty(commit string) (string, string) {

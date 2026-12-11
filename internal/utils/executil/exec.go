@@ -47,7 +47,7 @@ func ExecCmd(ctx context.Context, pid int, binPath string, args ...string) CmdRe
 	cmdArgs := formatCmd(binPath, args)
 	log.Debugf("executing command: %s", cmdArgs)
 
-	cmd := exec.CommandContext(ctx, binPath, args...)
+	cmd := CommandContext(ctx, binPath, args...)
 	cmd.Env = os.Environ()
 	cmd.Stdin = os.Stdin
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -164,7 +164,15 @@ func VerifyResults(results []CmdResult) error {
 	return errors.Join(failures...)
 }
 
+var EmbeddedBinDir string
+
+// CommandContext normally starts an external tool. Multicall hosts redirect bundled tools to themselves.
+var CommandContext = exec.CommandContext
+
 func RunningDir() (string, error) {
+	if EmbeddedBinDir != "" {
+		return EmbeddedBinDir, nil
+	}
 	exePath, err := os.Executable()
 	if err != nil {
 		return "", err

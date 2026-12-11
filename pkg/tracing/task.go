@@ -20,11 +20,12 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
-	"os/exec"
 	"path"
 	"sort"
 	"sync"
 	"time"
+
+	"huatuo-bamai/internal/utils/executil"
 )
 
 // Status represents the status of a task.
@@ -95,9 +96,7 @@ var (
 	ErrTaskLimitExceeded = errors.New("too many running tasks")
 )
 
-func init() {
-	go tasksGarbageCollect()
-}
+var startTaskGC = sync.OnceFunc(func() { go tasksGarbageCollect() })
 
 func tasksGarbageCollect() {
 	ticker := time.NewTicker(time.Second * 10)
@@ -178,6 +177,7 @@ func NewTaskWithIDLimit(
 	if taskID == "" {
 		return "", errors.New("task id is required")
 	}
+	startTaskGC()
 	taskCreateMu.Lock()
 	defer taskCreateMu.Unlock()
 	if _, loaded := taskLifeTmpCache.Load(taskID); loaded {
@@ -229,7 +229,7 @@ func runTask(ctx context.Context, task *task) {
 	task.status = StatusRunning
 	task.mu.Unlock()
 
-	cmd := exec.CommandContext(ctx, path.Join(TaskBinDir, task.execBinary), task.execArgs...)
+	cmd := executil.CommandContext(ctx, path.Join(TaskBinDir, task.execBinary), task.execArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		contextErr := ctx.Err()

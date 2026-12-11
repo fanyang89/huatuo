@@ -19,10 +19,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"time"
+
+	"huatuo-bamai/internal/utils/executil"
 
 	internalconfig "huatuo-bamai/internal/config"
 	"huatuo-bamai/pkg/tracing"
@@ -59,7 +60,7 @@ func runPerfCommand(parent context.Context, request perfRequest) ([]byte, error)
 		strconv.FormatInt(int64(request.duration/time.Second), 10),
 	)
 
-	cmd := exec.CommandContext(
+	cmd := executil.CommandContext(
 		ctx,
 		filepath.Join(tracing.TaskBinDir, "perf"),
 		args...,

@@ -120,3 +120,11 @@ For more information, visit [https://docs.huatuo.tech](https://docs.huatuo.tech/
 ## License
 
 This project is open source under the Apache License 2.0. The BPF code is licensed under the GPL license.
+
+## Embedding the v2.3.0 CLI on Linux
+
+Import `huatuo-bamai/pkg/toolcli`. Use `Names()` to list commands and call
+`Run(args, resourceDir, prefix...)` once from the host CLI. `args[0]` is the
+Huatuo command name. Install the matching release’s `conf/` and `bpf/` under
+`resourceDir`. Internal tool subprocesses use the host executable with `prefix`
+and the native command arguments. Standalone `cmd/*` binaries remain available.
